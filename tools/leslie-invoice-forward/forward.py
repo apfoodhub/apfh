@@ -47,8 +47,9 @@ def main():
     if not (user and pw and to): print('Waiting for the YAHOO_APP_PASSWORD secret — nothing done.'); return
     only_from = [x.strip().lower() for x in (os.environ.get('ONLY_FROM') or '').split(',') if x.strip()]
     first_run = not os.path.exists(STATE)
+    count_only = int(os.environ.get('COUNT_ONLY_DAYS') or 0)   # check: count matches over N days, send nothing
     done = open(STATE).read().split() if not first_run else []
-    since = (datetime.date.today() - datetime.timedelta(days=LOOKBACK_DAYS)).strftime('%d-%b-%Y')
+    since = (datetime.date.today() - datetime.timedelta(days=count_only or LOOKBACK_DAYS)).strftime('%d-%b-%Y')
     im = imaplib.IMAP4_SSL('imap.mail.yahoo.com', 993); im.login(user, pw); im.select('INBOX', readonly=True)
     typ, data = im.search(None, f'(SINCE {since} SUBJECT "SALES INVOICE")')
     ids = data[0].split() if typ == 'OK' else []
@@ -66,6 +67,8 @@ def main():
         if only_from and not any(x in frm for x in only_from): continue                       # optional: Leslie's address(es) only
         todo.append((mid, msg))
     im.logout()
+    if count_only:
+        print(f'COUNT ONLY: {len(ids)} "SALES INVOICE" email(s) in {count_only} days, {len(todo)} would be forwarded (new, with attachment). Nothing sent.'); return
     if first_run:                                          # first run only records what is already there
         open(STATE, 'w').write('\n'.join(mid for mid, _ in todo) + '\n')
         print(f'First run: recorded {len(todo)} existing invoice email(s), nothing sent.'); return
