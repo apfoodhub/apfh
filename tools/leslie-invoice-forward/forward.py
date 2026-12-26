@@ -50,22 +50,26 @@ def main():
     count_only = int(os.environ.get('COUNT_ONLY_DAYS') or 0)   # check: count matches over N days, send nothing
     done = open(STATE).read().split() if not first_run else []
     since = (datetime.date.today() - datetime.timedelta(days=count_only or LOOKBACK_DAYS)).strftime('%d-%b-%Y')
-    im = imaplib.IMAP4_SSL('imap.mail.yahoo.com', 993); im.login(user, pw); im.select('INBOX', readonly=True)
-    typ, data = im.search(None, f'(SINCE {since} SUBJECT "SALES INVOICE")')
-    ids = data[0].split() if typ == 'OK' else []
-    todo = []
-    for i in ids:
-        typ, raw = im.fetch(i, '(BODY.PEEK[])')           # PEEK: leaves read/unread in Yahoo as it was
-        if typ != 'OK' or not raw or not raw[0]: continue
-        msg = email.message_from_bytes(raw[0][1])
-        raw_mid = (msg.get('Message-ID') or '').strip()
-        mid = hashlib.sha256(raw_mid.encode()).hexdigest()[:20] if raw_mid else ''   # public repo: never store the real ID
-        subj = hdr(msg.get('Subject')).strip().upper()
-        if not mid or mid in done or subj.startswith(('FWD', 'FW:', 'RE:')): continue
-        if not any(p.get_filename() for p in msg.walk() if not p.is_multipart()): continue   # an invoice always has its file attached
-        frm = hdr(msg.get('From')).lower()
-        if only_from and not any(x in frm for x in only_from): continue                       # optional: Leslie's address(es) only
-        todo.append((mid, msg))
+    folders = [f.strip() for f in (os.environ.get('FOLDERS') or 'INBOX,Leslie PO').split(',') if f.strip()]
+    im = imaplib.IMAP4_SSL('imap.mail.yahoo.com', 993); im.login(user, pw)
+    ids, todo, seen_now = [], [], set()
+    for folder in folders:                                 # Leslie invoices are filed in "Leslie PO" by a Yahoo rule
+        if im.select('"%s"' % folder, readonly=True)[0] != 'OK': continue
+        typ, data = im.search(None, f'(SINCE {since} SUBJECT "SALES INVOICE")')
+        fids = data[0].split() if typ == 'OK' else []
+        ids += fids
+        for i in fids:
+            typ, raw = im.fetch(i, '(BODY.PEEK[])')       # PEEK: leaves read/unread in Yahoo as it was
+            if typ != 'OK' or not raw or not raw[0]: continue
+            msg = email.message_from_bytes(raw[0][1])
+            raw_mid = (msg.get('Message-ID') or '').strip()
+            mid = hashlib.sha256(raw_mid.encode()).hexdigest()[:20] if raw_mid else ''   # public repo: never store the real ID
+            subj = hdr(msg.get('Subject')).strip().upper()
+            if not mid or mid in done or mid in seen_now or subj.startswith(('FWD', 'FW:', 'RE:')): continue
+            if not any(p.get_filename() for p in msg.walk() if not p.is_multipart()): continue   # an invoice always has its file attached
+            frm = hdr(msg.get('From')).lower()
+            if only_from and not any(x in frm for x in only_from): continue                       # optional: Leslie's address(es) only
+            seen_now.add(mid); todo.append((mid, msg))
     im.logout()
     if count_only:
         print(f'COUNT ONLY: {len(ids)} "SALES INVOICE" email(s) in {count_only} days, {len(todo)} would be forwarded (new, with attachment). Nothing sent.'); return
