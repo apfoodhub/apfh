@@ -1,0 +1,30 @@
+name: Forward Leslie invoices
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'    # every 15 minutes
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: leslie-forward
+  cancel-in-progress: false
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Forward new invoices
+        env:
+          YAHOO_USER: raycarlo@yahoo.com
+          YAHOO_APP_PASSWORD: ${{ secrets.YAHOO_APP_PASSWORD }}
+          FORWARD_TO: raycarlo@gmail.com
+          ONLY_FROM: ${{ secrets.ONLY_FROM }}
+        working-directory: tools/leslie-invoice-forward
+        run: python forward.py
+      - name: Save the list of forwarded emails
+        run: |
+          git config user.name "invoice-forwarder"; git config user.email "invoice-forwarder@users.noreply.github.com"
+          F=tools/leslie-invoice-forward/forwarded.txt; [ -f "$F" ] || exit 0; git add "$F" && (git diff --cached --quiet || (git commit -m "forwarded list" && git push))
