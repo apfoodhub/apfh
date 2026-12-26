@@ -45,6 +45,11 @@ def build_forward(orig, sender, to):
 def main():
     user, pw, to = os.environ.get('YAHOO_USER'), os.environ.get('YAHOO_APP_PASSWORD'), os.environ.get('FORWARD_TO')
     if not (user and pw and to): print('Waiting for the YAHOO_APP_PASSWORD secret — nothing done.'); return
+    if os.environ.get('TEST_SEND'):                         # one-time check that sending works (the app ignores this subject)
+        t = EmailMessage(); t['From'], t['To'], t['Subject'] = user, to, 'Leslie forwarder test'
+        t['Date'] = formatdate(localtime=True); t.set_content('Test from the Leslie invoice forwarder on GitHub. Sending works. You can delete this email.')
+        with smtplib.SMTP_SSL('smtp.mail.yahoo.com', 465) as s_: s_.login(user, pw); s_.send_message(t)
+        print('TEST SEND: test email sent.'); return
     only_from = [x.strip().lower() for x in (os.environ.get('ONLY_FROM') or '').split(',') if x.strip()]
     first_run = not os.path.exists(STATE)
     count_only = int(os.environ.get('COUNT_ONLY_DAYS') or 0)   # check: count matches over N days, send nothing
