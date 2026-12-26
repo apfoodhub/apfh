@@ -25,7 +25,6 @@ jobs:
           YAHOO_APP_PASSWORD: ${{ secrets.YAHOO_APP_PASSWORD }}
           FORWARD_TO: raycarlo@gmail.com
           ONLY_FROM: ${{ secrets.ONLY_FROM }}
-          COUNT_ONLY_DAYS: '10'
         working-directory: tools/leslie-invoice-forward
         run: python forward.py
       - name: Save the list of forwarded emails
