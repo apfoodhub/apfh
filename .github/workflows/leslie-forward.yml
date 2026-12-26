@@ -5,7 +5,7 @@ on:
   workflow_dispatch: {}
   push:                             # also runs right after the forwarder itself is changed
     branches: [main]
-    paths: ['.github/workflows/leslie-forward.yml', 'tools/leslie-invoice-forward/forward.py']
+    paths: ['.github/workflows/leslie-forward.yml', 'tools/leslie-invoice-forward/forward.py', 'tools/leslie-invoice-forward/diag.py']
 permissions:
   contents: write
 concurrency:
@@ -25,9 +25,8 @@ jobs:
           YAHOO_APP_PASSWORD: ${{ secrets.YAHOO_APP_PASSWORD }}
           FORWARD_TO: raycarlo@gmail.com
           ONLY_FROM: ${{ secrets.ONLY_FROM }}
-          COUNT_ONLY_DAYS: '7'
         working-directory: tools/leslie-invoice-forward
-        run: python forward.py
+        run: python diag.py
       - name: Save the list of forwarded emails
         run: |
           git config user.name "invoice-forwarder"; git config user.email "invoice-forwarder@users.noreply.github.com"
