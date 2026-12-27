@@ -69,7 +69,8 @@ def zendesk_updates(im, done):
     try:
         with urllib.request.urlopen(req, timeout=60) as r: res = json.loads(r.read().decode('utf-8', 'replace') or '{}')
     except Exception as e:
-        print('Zendesk: the app did not answer (' + type(e).__name__ + ') — will try again next run.'); return []
+        code = getattr(e, 'code', '')   # status only — the link and key are never printed (public log)
+        print(f"Zendesk: the app did not answer ({type(e).__name__} {code}; link ends with /exec: {url.rstrip('/').endswith('/exec')}) — will try again next run."); return []
     if not res.get('ok'): print('Zendesk: the app refused (' + str(res.get('error', '?')) + ').'); return []
     print(f"Zendesk: {len(items)} email(s) read, {res.get('applied', 0)} applied, {res.get('filled', 0)} ticket number(s) filled.")   # counts only (public log)
     return res.get('done') or []
